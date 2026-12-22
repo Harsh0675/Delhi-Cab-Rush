@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dilli Cab Wala — Delhi Taxi Driving Game</title>
+<style>
+  :root { --acc:#ffb81c; --bg:rgba(14,16,24,.74); --tx:#f4efe4; --green:#38e58a; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#10131a; color:var(--tx); font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif; user-select:none; }
+  canvas { display:block; }
+  .glass { background:var(--bg); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,.12); border-radius:14px; box-shadow:0 6px 24px rgba(0,0,0,.35); }
+  #hud { display:none; position:fixed; inset:0; pointer-events:none; }
+  #stats { position:absolute; left:16px; top:16px; padding:10px 16px; display:flex; gap:18px; align-items:center; }
+  #stats .big { font-size:30px; font-weight:800; color:var(--acc); line-height:1; letter-spacing:.5px; }
+  #stats .big small { font-size:18px; margin-right:2px; }
+  #stats .cell { font-size:11px; text-transform:uppercase; letter-spacing:1.4px; opacity:.85; text-align:center; }
+  #stats .cell b { display:block; font-size:17px; letter-spacing:0; opacity:1; color:#fff; margin-top:1px; }
+  #timeChip { position:absolute; left:50%; top:14px; transform:translateX(-50%); padding:7px 18px; display:flex; align-items:center; gap:12px; }
+  #timeChip #sunIcon { font-size:24px; }
+  #timeChip b { font-size:24px; letter-spacing:1px; font-variant-numeric:tabular-nums; }
+  #timeChip small { display:block; font-size:11px; opacity:.8; letter-spacing:.8px; text-transform:uppercase; }
+  #mapWrap { position:absolute; right:16px; top:16px; width:260px; text-align:center; }
+  #minimap { width:250px; height:250px; border-radius:50%; background:#222; box-shadow:0 6px 24px rgba(0,0,0,.45); display:block; margin:0 auto; }
+  #where { margin-top:8px; padding:6px 10px; }
+  #where b { display:block; font-size:15px; color:var(--acc); }
+  #where small { font-size:11px; opacity:.85; text-transform:uppercase; letter-spacing:.8px; }
+  #mission { position:absolute; left:50%; top:78px; transform:translateX(-50%); width:min(420px,60vw); padding:10px 16px; text-align:center; border-top:3px solid var(--acc); }
+  #mission.green { border-top-color:var(--green); }
+  #mission .mh { font-size:11px; letter-spacing:1.6px; text-transform:uppercase; color:var(--acc); font-weight:700; }
+  #mission .mh.green { color:var(--green); }
+  #mission .mb { font-size:19px; font-weight:700; margin:2px 0; }
+  #mission .ms { font-size:13px; opacity:.9; }
+  #mission .mk { margin-top:6px; font-size:14px; }
+  #mission .neg { color:#ff7a6b; }
+  kbd { background:#fff; color:#111; border-radius:5px; padding:1px 7px; font-weight:800; font-size:13px; box-shadow:0 2px 0 #999; }
+  #navArrow { position:absolute; left:50%; top:178px; transform:translateX(-50%); display:none; flex-direction:column; align-items:center; gap:2px; padding:8px 16px; }
+  #navIcon { font-size:34px; font-weight:800; line-height:1; color:#4db4ff; }
+  #navArrow.green #navIcon { color:var(--green); }
+  #navIcon svg { width:34px; height:34px; fill:var(--acc); filter:drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+  #navArrow.green #navIcon svg { fill:var(--green); }
+  #navDist { font-weight:700; font-size:15px; white-space:nowrap; }
+  #dash { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); display:flex; gap:16px; align-items:center; padding:10px 20px; border-radius:18px; border-bottom:3px solid #000; background:linear-gradient(#1b1d22,#0e1013); }
+  #speed { text-align:center; min-width:96px; }
+  #speedNum { font-size:46px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  #speed small { display:block; font-size:11px; letter-spacing:2px; opacity:.7; }
+  #lcdBox { background:#071007; border:2px solid #2a3a2a; border-radius:6px; padding:5px 11px; text-align:center; box-shadow:inset 0 0 14px #000; }
+  #lcd { font-family:Consolas,'Courier New',monospace; font-size:34px; font-weight:700; color:#9dff6a; text-shadow:0 0 10px #6dff3a; letter-spacing:2px; }
+  #lcdAp { font-family:Consolas,monospace; font-size:14px; color:#9dff6a; margin-left:4px; }
+  #lcdBox small { display:block; font-size:9px; letter-spacing:2px; color:#4f8f40; }
+  #keys { display:none; position:absolute; left:16px; bottom:14px; padding:9px 13px; font-size:12px; line-height:1.9; opacity:.92; }
+  #keys kbd { font-size:11px; padding:0 5px; }
+  #toast { position:absolute; left:50%; top:30%; transform:translate(-50%,-10px); background:rgba(0,0,0,.72); padding:10px 22px; border-radius:30px; font-size:18px; font-weight:600; opacity:0; transition:opacity .25s, transform .25s; max-width:80vw; text-align:center; border:1px solid rgba(255,255,255,.18); }
+  #bigmap { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(5,8,14,.55); z-index:4; }
+  .mapcard { padding:10px 14px; text-align:center; } .mapcard canvas { width:min(84vh,88vw); height:min(84vh,88vw); border-radius:10px; }
+  .mt { font-weight:800; letter-spacing:2px; color:var(--acc); margin-bottom:6px; } .mt small { color:#fff; opacity:.7; font-weight:400; letter-spacing:0; margin-left:8px; }
+  .lg { font-size:12px; margin-top:5px; } .lg b { padding:0 6px; border-radius:8px; color:#111; } .lg .p { background:#ffc933; } .lg .d { background:#2eea78; }
+  #btns { position:absolute; left:16px; top:96px; display:flex; flex-direction:column; gap:8px; z-index:6; } #btns button { pointer-events:auto; cursor:pointer; background:var(--bg); color:var(--tx); border:1px solid rgba(255,255,255,.3); border-radius:10px; padding:9px 14px; font:700 14px "Segoe UI",sans-serif; text-align:left; } #btns.min button:not(#hideBtn) { display:none; }
+  #btns { display:grid !important; grid-template-columns:auto auto; align-items:start; justify-content:start; }
+  #btns.min { grid-template-columns:auto; }
+  #btns button:hover { border-color:var(--acc); color:var(--acc); }
+  #talk { position:absolute; left:16px; top:382px; max-width:min(340px,42vw); display:flex; gap:10px; align-items:flex-start; background:#fff; color:#16181d; padding:10px 14px; border-radius:16px 16px 16px 4px; box-shadow:0 8px 24px rgba(0,0,0,.35); opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s; }
+  #talk.show { opacity:1; transform:none; } #talkFace { font-size:30px; line-height:1; } #talkWho { font-size:12px; color:#a0600a; text-transform:uppercase; letter-spacing:.6px; } #talkText { font-size:15px; font-weight:600; line-height:1.35; }
+  #portrait { display:none; width:80px; height:80px; flex:none; } #talk.rider #portrait { display:block; } #talk.rider #talkFace { display:none; }
+  #talk.angry.show { animation:shake .12s linear 6; } @keyframes shake { 25% { transform:translateX(-5px); } 75% { transform:translateX(5px); } }
+  #replies { display:none; gap:6px; margin-top:8px; flex-wrap:wrap; } #replies button { pointer-events:auto; cursor:pointer; border:1px solid #555; background:#fff; border-radius:14px; padding:4px 10px; font:700 12px "Segoe UI",sans-serif; color:#16181d; }
+  #health { text-align:center; min-width:86px; } #health small { display:block; font-size:9px; letter-spacing:2px; opacity:.7; } #health .hb { height:9px; background:#333; border-radius:6px; overflow:hidden; margin:5px 0 3px; } #health i { display:block; height:100%; width:100%; background:#38e58a; } #health b { font-size:14px; }
+  #garage { display:none; position:absolute; left:50%; bottom:110px; transform:translateX(-50%); padding:10px 18px; text-align:center; z-index:6; border-top:3px solid var(--acc); white-space:nowrap; } #gmsg { font-weight:700; margin-bottom:6px; } #repairBtn { pointer-events:auto; cursor:pointer; background:var(--acc); border:0; border-radius:20px; padding:7px 22px; font:800 14px "Segoe UI",sans-serif; color:#1a1200; }
+  #crack { position:absolute; left:0; top:0; width:100%; height:62%; opacity:0; transition:opacity .3s; z-index:-1; }
+  #keys { max-width:min(330px, calc(50vw - 190px)); }
+  #vignette { position:fixed; inset:0; pointer-events:none; z-index:-1; background:radial-gradient(ellipse at center, transparent 58%, rgba(15,8,0,.42) 100%); }
+  #glare { position:fixed; inset:0; pointer-events:none; z-index:-1; opacity:0; mix-blend-mode:screen; --sx:50%; --sy:20%; --fx:50%; --fy:80%; background:radial-gradient(circle at var(--sx) var(--sy), rgba(255,250,225,.75) 0, rgba(255,215,140,.34) 7%, rgba(255,190,100,.14) 22%, transparent 48%), radial-gradient(circle at var(--fx) var(--fy), rgba(140,200,255,.20) 0, rgba(140,200,255,.10) 3%, transparent 4%), radial-gradient(circle at 50% 50%, rgba(255,170,90,.06), transparent 70%); }
+  #dash { display:none !important; }
+  .mapcard.gm { position:relative; background:#fff; color:#3c4043; border-radius:14px; box-shadow:0 12px 48px rgba(0,0,0,.45); }
+  .gsearch { position:absolute; left:22px; top:22px; display:flex; gap:12px; align-items:center; background:#fff; border-radius:24px; padding:9px 18px; box-shadow:0 2px 8px rgba(0,0,0,.3); font-size:14px; text-align:left; } .gsearch b { font-weight:500; min-width:130px; } .gsearch small { color:#80868b; }
+  .gm .lg { color:#3c4043; } .gm .lg i { display:inline-block; width:10px; height:10px; border-radius:50%; margin:0 4px 0 10px; }
+  #meme { position:fixed; left:50%; top:36%; transform:translate(-50%,-50%) scale(.3); opacity:0; pointer-events:none; z-index:3; font:900 italic 44px "Impact","Segoe UI",sans-serif; color:#fff; -webkit-text-stroke:2px #000; text-shadow:0 4px 14px rgba(0,0,0,.6); white-space:nowrap; }
+  #meme.show { animation:memepop 2.2s ease-out forwards; } @keyframes memepop { 0% { opacity:0; transform:translate(-50%,-50%) scale(.3) rotate(-8deg); } 12% { opacity:1; transform:translate(-50%,-50%) scale(1.18) rotate(3deg); } 22%,80% { opacity:1; transform:translate(-50%,-50%) scale(1) rotate(-2deg); } 100% { opacity:0; transform:translate(-50%,-72%) scale(.95); } }
+  #minimap { pointer-events:auto; cursor:pointer; } #bigmap { pointer-events:auto; } #bigCanvas { cursor:crosshair; } #gclose { cursor:pointer; padding:2px 4px; }
+  .gdest { font-size:13px; font-weight:600; color:#1a73e8; padding:6px 0 2px; }
+  .mapcard.gm canvas { width:min(80vh,86vw); height:min(80vh,86vw); }
+  #start .card { position:relative; }
+  #skipBtn { position:absolute; top:12px; right:14px; cursor:pointer; background:transparent; color:#fff; border:1px solid rgba(255,255,255,.4); border-radius:10px; padding:6px 14px; font:700 13px "Segoe UI",sans-serif; } #skipBtn:hover { border-color:var(--acc); color:var(--acc); }
+  body.low .glass, body.low #btns button { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; box-shadow:none; }
+  body.low #glare { display:none; }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+  #receipt { position:absolute; left:50%; top:50%; transform:translate(-50%,-46%) scale(.96); width:300px; padding:16px 20px; opacity:0; transition:opacity .3s, transform .3s; }
+  #receipt.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #receipt h3 { margin:0; color:var(--green); font-size:20px; }
+  #receipt .sub { font-size:12px; opacity:.8; margin-bottom:10px; }
+  .rr { display:flex; justify-content:space-between; font-size:14px; padding:2px 0; }
+  .rr.pos span:last-child { color:var(--green); } .rr.neg span:last-child { color:#ff7a6b; }
+  .rr.tot { border-top:1px solid rgba(255,255,255,.25); margin-top:6px; padding-top:7px; font-size:22px; font-weight:800; color:var(--acc); }
+  .stars { text-align:center; font-size:26px; color:var(--acc); margin-top:6px; letter-spacing:4px; }
+  #start, #pause { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 40%, rgba(20,24,34,.45), rgba(8,10,16,.9)); z-index:5; }
+  #pause { display:none; }
+  .card { width:min(760px,92vw); padding:30px 34px; text-align:center; }
+  .card h1 { margin:0; font-size:clamp(34px,6vw,58px); letter-spacing:1px; line-height:1; }
+  .card h1 span { color:var(--acc); }
+  .card .tag { margin:8px 0 18px; opacity:.85; font-size:15px; }
+  .rule { height:5px; width:140px; margin:0 auto 20px; background:linear-gradient(90deg,#ff9933 33%,#fff 33% 66%,#138808 66%); border-radius:3px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px 22px; text-align:left; font-size:14px; margin:0 0 22px; }
+  .grid div { padding:3px 0; }
+  .btn { pointer-events:auto; cursor:pointer; background:var(--acc); color:#1a1200; font-weight:800; font-size:18px; border:0; border-radius:40px; padding:13px 44px; box-shadow:0 5px 0 #a9740a, 0 10px 24px rgba(0,0,0,.4); transition:transform .1s; }
+  .btn:hover { transform:translateY(-1px); } .btn:active { transform:translateY(3px); box-shadow:0 2px 0 #a9740a; }
+  .how { font-size:13px; opacity:.85; margin:0 0 20px; line-height:1.55; }
+  @media (max-width:900px), (max-height:620px) {
+    #keys { display:none; } #stats { padding:6px 10px; gap:10px; } #stats .big { font-size:20px; } #stats .cell b { font-size:13px; }
+    #timeChip { top:auto; bottom:92px; left:12px; transform:none; padding:4px 10px; } #timeChip b { font-size:15px; } #timeChip #sunIcon { font-size:16px; }
+    #btns { left:8px; top:64px; gap:5px; } #btns button { font-size:11px; padding:5px 8px; }
+    #portrait { width:48px; height:48px; } #talk { top:auto; bottom:150px; left:8px; max-width:70vw; padding:6px 10px; } #talkText { font-size:12px; } #talkFace { font-size:20px; } #health { min-width:56px; }
+    #mapWrap { width:150px; right:6px; top:6px; } #minimap { width:145px; height:145px; } #where { padding:3px 6px; margin-top:4px; } #where b { font-size:11px; }
+    #mission { top:auto; bottom:8px; left:8px; transform:none; width:auto; max-width:46vw; padding:6px 10px; } #mission .mb { font-size:13px; } #mission .ms { font-size:10px; }
+    #dash { right:8px; left:auto; transform:none; bottom:8px; padding:6px 10px; gap:8px; } #speedNum { font-size:26px; } #lcd { font-size:18px; } #speed { min-width:50px; }
+    #navArrow { top:8px; padding:4px 8px; } #toast { font-size:13px; top:20%; } #receipt { width:240px; }
+  }
+</style>
+</head>
+<body>
+<div id="start">
+  <div class="card glass">
+    <div class="rule"></div>
+    <h1>DILLI <span>CAB</span> WALA</h1>
+    <div class="tag">Drive a vintage Maruti 800 taxi through Delhi — day and night.</div>
+    <p class="how">Accept ride requests, pick up passengers from colonies across the city, and drop them at their destination.<br>Drive on the left, mind the traffic, avoid bumps — and earn ₹ and five-star ratings.</p>
+    <div class="grid">
+      <div><kbd>W</kbd> / <kbd>↑</kbd> &nbsp;Accelerate</div>
+      <div><kbd>S</kbd> / <kbd>↓</kbd> &nbsp;Brake / Reverse</div>
+      <div><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> &nbsp;Steer</div>
+      <div><kbd>Space</kbd> &nbsp;Handbrake</div>
+      <div><kbd>H</kbd> &nbsp;Horn</div>
+      <div><b>Drag mouse</b> look around &nbsp; <b>Scroll</b> zoom &nbsp; <kbd>Q</kbd> reset</div>
+      <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> &nbsp;Reply to passenger</div>
+      <div><kbd>G</kbd> &nbsp;Route to garage &nbsp; <kbd>F</kbd> Repair</div>
+      <div><kbd>M</kbd> &nbsp;City map &nbsp; <kbd>V</kbd> Sound</div>
+      <div><kbd>L</kbd> &nbsp;Headlights</div>
+      <div><kbd>C</kbd> &nbsp;Camera (driver, chase, high, passengers)</div>
+      <div><kbd>E</kbd> / <kbd>N</kbd> &nbsp;Accept / Skip ride</div>
+      <div><kbd>T</kbd> &nbsp;Skip 3 hours (see night)</div>
+      <div><kbd>B</kbd> &nbsp;Car radio &nbsp; <kbd>K</kbd> &nbsp;Show / hide this help while driving</div>
+      <div><kbd>R</kbd> &nbsp;Reset onto road &nbsp; <kbd>P</kbd> Pause</div>
+    </div>
+    <button id="startBtn" class="btn">START DRIVING</button>
+    <button id="skipBtn" type="button">Skip ›</button>
+  </div>
+</div>
+<div id="pause"><div class="card glass"><h1>PAUSED</h1><p class="tag">Take a chai break ☕</p><button id="resumeBtn" class="btn">RESUME</button></div></div>
+
+<div id="hud">
+  <div id="stats" class="glass">
+    <div class="big"><small>₹</small><span id="money">0</span></div>
+    <div class="cell">Rides<b id="rides">0</b></div>
+    <div class="cell">Rating<b id="rating">—</b></div>
+  </div>
+  <div id="timeChip" class="glass"><span id="sunIcon">☀️</span><div><b id="timeText">07:00 AM</b><small id="dayText"></small></div></div>
+  <div id="mapWrap"><canvas id="minimap" width="250" height="250"></canvas><div id="where" class="glass"><b id="areaName"></b><small id="roadName"></small></div></div>
+  <div id="mission" class="glass"></div>
+  <div id="navArrow" class="glass"><div id="navIcon">↑</div><div id="navDist"></div></div>
+  <div id="dash" class="glass">
+    <div id="speed"><div id="speedNum">0</div><small>KM/H</small></div>
+    <div id="health"><small>CAR HEALTH</small><div class="hb"><i id="hbar"></i></div><b id="hpct">100%</b></div>
+    <div id="lcdBox"><span id="lcd">07:00</span><span id="lcdAp">AM</span><small>DASH CLOCK</small></div>
+  </div>
+  <div id="keys" class="glass"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Space</kbd> handbrake · <kbd>H</kbd> horn<br><kbd>C</kbd> camera · <kbd>L</kbd> lights · <kbd>T</kbd> +3h · <kbd>R</kbd> reset · <kbd>M</kbd> <b>MAP</b> · <kbd>V</kbd> sound · drag = look · scroll = zoom · <kbd>G</kbd> garage · <kbd>F</kbd> repair</div>
+  <div id="btns"><button id="povBtn" type="button">🎥 View: Driver</button><button id="viewReset" type="button">⟲ Reset view</button><button id="mapBtn" type="button">🗺️ City map</button><button id="garageBtn" type="button">🔧 Go to garage</button><button id="gfxBtn" type="button">✨ Graphics: High</button><button id="radioBtn" type="button">📻 Radio: off</button><button id="songBtn" type="button">🎵 My songs</button><button id="voiceBtn" type="button">🎙 My voices</button><button id="memeBtn" type="button">😂 My memes</button><button id="hideBtn" type="button">✖ Hide buttons</button></div>
+  <div id="talk"><canvas id="portrait" width="160" height="160"></canvas><span id="talkFace"></span><div><b id="talkWho"></b><div id="talkText"></div><div id="replies"><button type="button">1 · Polite</button><button type="button">2 · Joke</button><button type="button">3 · Rude</button></div></div></div>
+  <svg id="crack" viewBox="0 0 200 160" preserveAspectRatio="none"><g stroke="rgba(235,245,255,.85)" fill="none" stroke-width=".7"><path d="M140 52 L118 30 L100 26 L82 8 M140 52 L162 34 L170 10 M140 52 L188 58 L200 50 M140 52 L172 80 L180 112 M140 52 L134 86 L120 100 M140 52 L108 62 L70 56 L50 66 M118 30 L122 8 M172 80 L200 92 M108 62 L96 84"/><path d="M130 42 L142 36 L156 44 L158 62 L146 70 L130 66 L124 52 Z M118 34 L146 22 L170 40 L174 70 L150 86 L122 78 L110 54 Z" stroke-width=".4"/></g></svg>
+  <div id="garage" class="glass"><div id="gmsg"></div><button id="repairBtn" type="button">Repair (F)</button></div>
+  <div id="vignette"></div>
+  <div id="glare"></div>
+  <div id="meme"></div>
+  <div id="toast"></div>
+  <div id="bigmap"><div class="mapcard gm"><div class="gsearch"><span>☰</span><b>Search Delhi</b><small id="gclose" title="Close">✕ close (M)</small></div><canvas id="bigCanvas" width="900" height="900"></canvas><div id="gdest" class="gdest">Tap anywhere on the map to go there</div><div class="lg"><i style="background:#1a73e8"></i>You <i style="background:#188038"></i>Pickup <i style="background:#ea4335"></i>Drop <i style="background:#00897b"></i>Landmark <i style="background:#4285f4"></i>Market <i style="background:#34a853"></i>Park <i style="background:#5f6368"></i>Garage</div></div></div>
+  <div id="receipt" class="glass"></div>
+</div>
+<script>/*THREE*/</script>
+<script>/*GAME*/</script>
+</body>
+</html>
