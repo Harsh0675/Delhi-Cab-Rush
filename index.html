@@ -117,33 +117,6 @@
 </style>
 </head>
 <body>
-<div id="start">
-  <div class="card glass">
-    <div class="rule"></div>
-    <h1>DILLI <span>CAB</span> WALA</h1>
-    <div class="tag">Drive a vintage Maruti 800 taxi through Delhi — day and night.</div>
-    <p class="how">Accept ride requests, pick up passengers from colonies across the city, and drop them at their destination.<br>Drive on the left, mind the traffic, avoid bumps — and earn ₹ and five-star ratings.</p>
-    <div class="grid">
-      <div><kbd>W</kbd> / <kbd>↑</kbd> &nbsp;Accelerate</div>
-      <div><kbd>S</kbd> / <kbd>↓</kbd> &nbsp;Brake / Reverse</div>
-      <div><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> &nbsp;Steer</div>
-      <div><kbd>Space</kbd> &nbsp;Handbrake</div>
-      <div><kbd>H</kbd> &nbsp;Horn</div>
-      <div><b>Drag mouse</b> look around &nbsp; <b>Scroll</b> zoom &nbsp; <kbd>Q</kbd> reset</div>
-      <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> &nbsp;Reply to passenger</div>
-      <div><kbd>G</kbd> &nbsp;Route to garage &nbsp; <kbd>F</kbd> Repair</div>
-      <div><kbd>M</kbd> &nbsp;City map &nbsp; <kbd>V</kbd> Sound</div>
-      <div><kbd>L</kbd> &nbsp;Headlights</div>
-      <div><kbd>C</kbd> &nbsp;Camera (driver, chase, high, passengers)</div>
-      <div><kbd>E</kbd> / <kbd>N</kbd> &nbsp;Accept / Skip ride</div>
-      <div><kbd>T</kbd> &nbsp;Skip 3 hours (see night)</div>
-      <div><kbd>B</kbd> &nbsp;Car radio &nbsp; <kbd>K</kbd> &nbsp;Show / hide this help while driving</div>
-      <div><kbd>R</kbd> &nbsp;Reset onto road &nbsp; <kbd>P</kbd> Pause</div>
-    </div>
-    <button id="startBtn" class="btn">START DRIVING</button>
-    <button id="skipBtn" type="button">Skip ›</button>
-  </div>
-</div>
 <div id="pause"><div class="card glass"><h1>PAUSED</h1><p class="tag">Take a chai break ☕</p><button id="resumeBtn" class="btn">RESUME</button></div></div>
 
 <div id="hud">
@@ -206,7 +179,7 @@ const WORLD = 4.5 * P + R / 2 + 4;      // play-area half extent
 const LANE = 3.8;
 
 // ───────────────────────── renderer / scene ─────────────────────────
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -2777,7 +2750,9 @@ function simStep(dt) {
 // ───────── camera-like finishing: soft contact shadows, bloom, sun rays, colour grade ─────────
 // integrated laptop graphics start on Low unless the player has chosen otherwise
 const weakGpu = (() => { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return !!e && /Intel.*(HD|UHD) Graphics|SwiftShader|llvmpipe/i.test(String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL))); })();
-const gfx = { high: localStorage.getItem('dilliCabGfx') ? localStorage.getItem('dilliCabGfx') !== 'low' : !weakGpu, chosen: localStorage.getItem('dilliCabGfx') !== null, slow: 0, last: 0 };
+// three settings: High (everything), Clear (sharp, no shadows), Low (fastest)
+const savedMode = localStorage.getItem('dilliCabMode'), startMode = savedMode || (weakGpu ? 'clear' : 'high');
+const gfx = { high: startMode === 'high', sharp: startMode !== 'low', chosen: savedMode !== null, slow: 0, last: 0 };
 const fsScene = new THREE.Scene(), fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); fsQuad.frustumCulled = false; fsScene.add(fsQuad);
 const pass = (uniforms, body) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, toneMapped: false, extensions: { derivatives: true }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 vUv;\n' + body });
 const U = (v) => ({ value: v });
@@ -2933,7 +2908,7 @@ function cullFar() {
     for (const c of cells) c.matrixAutoUpdate = false;
   }
   const p = camera.position, within = (x, z, d) => Math.hypot(x - p.x, z - p.z) < d;
-  for (const c of cells) { const b = c.geometry.boundingSphere; show(c, gfx.high || within(b.center.x, b.center.z, 210 + b.radius)); }
+  for (const c of cells) { const b = c.geometry.boundingSphere; show(c, gfx.high || within(b.center.x, b.center.z, (gfx.sharp ? 300 : 210) + b.radius)); }
   for (const st of stalls) show(st.g, within(st.x, st.z, gfx.high ? 180 : 75));
   for (const a of cows.concat(dogs)) show(a.g || a, within((a.g || a).position.x, (a.g || a).position.z, gfx.high ? 150 : 65));
 }
@@ -2941,7 +2916,7 @@ function renderFrame() {
   skyUniforms.uTime.value = performance.now() / 1000;
   roadMat.envMapIntensity = interMat.envMapIntensity = 0.03 + 0.09 * dayF;
   cullTraffic(); cullFar();
-  if (!gfx.high) { scene.fog.near = 50; scene.fog.far = 240; renderer.render(scene, camera); return; }
+  if (!gfx.high) { scene.fog.near = gfx.sharp ? 90 : 50; scene.fog.far = gfx.sharp ? 340 : 240; renderer.render(scene, camera); return; }
   makeTargets();
   renderer.setRenderTarget(rt.main); renderer.render(scene, camera);
   const d = rt.main.depthTexture, au = aoMat.uniforms;
@@ -2958,43 +2933,42 @@ function renderFrame() {
   f.rayCol.value.setRGB(1.0, lerp(0.62, 0.9, smooth(0.05, 0.6, sinAng)), lerp(0.3, 0.7, smooth(0.05, 0.6, sinAng))).multiplyScalar(ray * 0.55); f.glow.value = lerp(0.75, 0.28, dayF); f.time.value = (performance.now() % 1000);
   quad(finMat, null);
 }
-function setGfx(high, remember) {
-  gfx.high = high; gfx.slow = 0;
-  renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio || 1, 1.75) : 0.7); renderer.setSize(window.innerWidth, window.innerHeight);
+function setGfx(high, remember, sharp) {
+  gfx.high = high; gfx.slow = 0; if (sharp !== undefined) gfx.sharp = sharp;
+  const mode = high ? 'high' : gfx.sharp ? 'clear' : 'low';
+  renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio || 1, 1.75) : gfx.sharp ? Math.min(window.devicePixelRatio || 1, 1.25) : 0.7); renderer.setSize(window.innerWidth, window.innerHeight);
   const res = high ? 2048 : 1024; if (sun.shadow.mapSize.x !== res) { sun.shadow.mapSize.set(res, res); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   camera.far = high ? 1500 : 1100; camera.updateProjectionMatrix();
   // shadows are the dearest thing to draw: High only
   if (renderer.shadowMap.enabled !== high) { renderer.shadowMap.enabled = high; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
   document.body.classList.toggle('low', !high); nearTick = 0;
   renderer.domElement.style.filter = high ? 'sepia(0.05)' : 'none';
-  const b = document.getElementById('gfxBtn'); if (b) b.textContent = '✨ Graphics: ' + (high ? 'High' : 'Low');
-  if (remember) { gfx.chosen = true; localStorage.setItem('dilliCabGfx', high ? 'high' : 'low'); }
+  const b = document.getElementById('gfxBtn'); if (b) b.textContent = '✨ Graphics: ' + { high: 'High', clear: 'Clear', low: 'Low' }[mode];
+  if (remember) { gfx.chosen = true; localStorage.setItem('dilliCabMode', mode); }
 }
 // if High stutters on this computer (and the player never picked a setting), drop to Low once
 function watchSpeed() {
   const now = performance.now(), dt = now - gfx.last; gfx.last = now;
   if (!gfx.high || gfx.chosen || !started || document.hidden || dt > 500) return;
   gfx.slow = dt > 40 ? gfx.slow + dt : Math.max(0, gfx.slow - dt);
-  if (gfx.slow > 6000) { setGfx(false, false); toast('Switched to Low graphics to keep the game smooth', 3600); }
+  if (gfx.slow > 6000) { setGfx(false, false, true); toast('Switched to Clear graphics to keep the game smooth', 3600); }
 }
-{ const b = document.getElementById('gfxBtn'); b.addEventListener('mousedown', (e) => e.stopPropagation()); b.addEventListener('click', () => { setGfx(!gfx.high, true); b.blur(); }); }
+{ const b = document.getElementById('gfxBtn'); b.addEventListener('mousedown', (e) => e.stopPropagation()); b.addEventListener('click', () => { if (gfx.high) setGfx(false, true, false); else if (gfx.sharp) setGfx(true, true); else setGfx(false, true, true); b.blur(); }); }
 function stepN(n, dt) { for (let i = 0; i < n; i++) simStep(dt || 0.033); updateEnvironment(); updateCarVisual(0.03); updateCamera(0.03); updateSky(); drawPeds(); drawChevrons(); hudT = 0; updateHud(0.2); drawMinimap(); renderFrame(); }
 
 // start/ui
-$('startBtn').addEventListener('click', () => {
-  started = true; $('start').style.display = 'none'; $('hud').style.display = 'block'; initAudio();
+function startDriving() {
+  started = true; $('hud').style.display = 'block'; initAudio();
   if (actx && actx.state === 'suspended') actx.resume();
-  toast('Welcome to Delhi! Press E to accept your first ride.', 3800);
-});
+  toast('Welcome to Delhi! Press E to accept a ride, K for controls.', 4500);
+}
 $('resumeBtn').addEventListener('click', () => { paused = false; $('pause').style.display = 'none'; });
 drawSpeedo(0);
 setGfx(gfx.high, false);
-// "Skip" starts straight away and leaves the instructions page out from then on
-$('skipBtn').addEventListener('click', () => { localStorage.setItem('dilliCabSkipIntro', '1'); $('startBtn').click(); });
-if (localStorage.getItem('dilliCabSkipIntro') === '1') setTimeout(() => $('startBtn').click(), 0);
+setTimeout(startDriving, 0);   // straight into the game, no guide screen
 // browsers keep sound off until the first key press or click
 for (const ev of ['keydown', 'mousedown']) addEventListener(ev, () => { if (actx && actx.state === 'suspended') actx.resume(); });
-window.G = { setWaypoint, get waypoint() { return waypoint; }, workers, meme, setStation, get station() { return station; }, own, setGfx, gfx, renderer, stalls, cows, dogs, peds2: peds, glare: () => glareNow, sunDir, party: () => ride.party, seatedNow: () => seated, answer, mood: () => riderMood, persona: (p) => { ride.persona = p; }, look: (y, p, z) => { lookYaw = y; lookPitch = p; if (z) camZoom = z; }, garages, dentCar, repairCar, say, onBump, startRepair, peds, passenger, toggleMap, stepN, camera, scene, playerB, car, ride, stats, setTime: (h) => { tod = h; }, start: () => $('startBtn').click(), teleport: (x, z, h) => { car.x = x; car.z = z; if (h !== undefined) car.h = h; car.v = 0; }, cam: (m) => { camMode = m; }, vehicles, blocks, createOffer, acceptOffer, get tod() { return tod; }, get paused() { return paused; }, get started() { return started; }, keys, get fps() { return fps; } };
+window.G = { setWaypoint, get waypoint() { return waypoint; }, workers, meme, setStation, get station() { return station; }, own, setGfx, gfx, renderer, stalls, cows, dogs, peds2: peds, glare: () => glareNow, sunDir, party: () => ride.party, seatedNow: () => seated, answer, mood: () => riderMood, persona: (p) => { ride.persona = p; }, look: (y, p, z) => { lookYaw = y; lookPitch = p; if (z) camZoom = z; }, garages, dentCar, repairCar, say, onBump, startRepair, peds, passenger, toggleMap, stepN, camera, scene, playerB, car, ride, stats, setTime: (h) => { tod = h; }, start: startDriving, teleport: (x, z, h) => { car.x = x; car.z = z; if (h !== undefined) car.h = h; car.v = 0; }, cam: (m) => { camMode = m; }, vehicles, blocks, createOffer, acceptOffer, get tod() { return tod; }, get paused() { return paused; }, get started() { return started; }, keys, get fps() { return fps; } };
 function setWaypoint(x, z) {
   const spot = snapRoad({ x, z }), b = blockAt(x, z), inBlock = b && Math.abs(x - b.cx) < HB && Math.abs(z - b.cz) < HB;
   const name = inBlock ? placeName(b) : (spot.v ? VROADS[nearK(spot.x)] : HROADS[nearK(spot.z)]) + (b ? ', ' + b.name : '');

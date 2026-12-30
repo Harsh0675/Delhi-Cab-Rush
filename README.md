@@ -10,7 +10,7 @@ It runs in the browser on a computer with a keyboard.
 W/S or arrows: drive and brake · A/D: steer · Space: handbrake · H: horn · C: camera · M: map ·
 E/N: accept or skip a ride · B: radio · V: sound · K: show all controls
 
-Choose **Graphics: Low** if the game feels slow.
+The **Graphics** button switches between Clear, High and Low. Choose **Low** if the game feels slow.
 
 ## Build
 
