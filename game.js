@@ -2594,9 +2594,23 @@ function simStep(dt) {
 }
 // ───────── camera-like finishing: soft contact shadows, bloom, sun rays, colour grade ─────────
 // integrated laptop graphics start on Low unless the player has chosen otherwise
+// phones and tablets: on-screen buttons that press the same keys a keyboard would
+const isTouch = window.matchMedia('(pointer: coarse)').matches || /[?&]touch=1/.test(location.search);
+if (isTouch) {
+  document.body.classList.add('touch');
+  const send = (type, key) => window.dispatchEvent(new KeyboardEvent(type, { key }));
+  for (const el of document.querySelectorAll('#touch [data-key]')) {
+    const key = el.dataset.key, up = () => { if (!el.classList.contains('on')) return; el.classList.remove('on'); send('keyup', key); };
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.add('on'); send('keydown', key); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, up);
+    el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  }
+  setTimeout(() => { document.getElementById('btns').classList.add('min'); document.getElementById('hideBtn').textContent = '☰ Menu'; }, 0);
+  setInterval(() => { document.getElementById('offerKeys').style.display = ride.state === 'offer' ? 'flex' : 'none'; }, 250);
+}
 const weakGpu = (() => { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return !!e && /Intel.*(HD|UHD) Graphics|SwiftShader|llvmpipe/i.test(String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL))); })();
 // three settings: High (everything), Clear (sharp, no shadows), Low (fastest)
-const savedMode = localStorage.getItem('dilliCabMode'), startMode = savedMode || (weakGpu ? 'clear' : 'high');
+const savedMode = localStorage.getItem('dilliCabMode'), startMode = savedMode || (weakGpu || isTouch ? 'clear' : 'high');
 const gfx = { high: startMode === 'high', sharp: startMode !== 'low', chosen: savedMode !== null, slow: 0, last: 0 };
 const fsScene = new THREE.Scene(), fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); fsQuad.frustumCulled = false; fsScene.add(fsQuad);
 const pass = (uniforms, body) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, toneMapped: false, extensions: { derivatives: true }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 vUv;\n' + body });
@@ -2805,14 +2819,14 @@ function stepN(n, dt) { for (let i = 0; i < n; i++) simStep(dt || 0.033); update
 function startDriving() {
   started = true; $('hud').style.display = 'block'; initAudio();
   if (actx && actx.state === 'suspended') actx.resume();
-  toast('Welcome to Delhi! Press E to accept a ride, K for controls.', 4500);
+  toast(isTouch ? 'Welcome to Delhi! Tap Accept to take a ride.' : 'Welcome to Delhi! Press E to accept a ride, K for controls.', 4500);
 }
 $('resumeBtn').addEventListener('click', () => { paused = false; $('pause').style.display = 'none'; });
 drawSpeedo(0);
 setGfx(gfx.high, false);
 setTimeout(startDriving, 0);   // straight into the game, no guide screen
 // browsers keep sound off until the first key press or click
-for (const ev of ['keydown', 'mousedown']) addEventListener(ev, () => { if (actx && actx.state === 'suspended') actx.resume(); });
+for (const ev of ['keydown', 'mousedown', 'pointerup', 'touchend']) addEventListener(ev, () => { if (actx && actx.state === 'suspended') actx.resume(); });
 window.G = { setWaypoint, get waypoint() { return waypoint; }, workers, meme, setStation, get station() { return station; }, own, setGfx, gfx, renderer, stalls, cows, dogs, peds2: peds, glare: () => glareNow, sunDir, party: () => ride.party, seatedNow: () => seated, answer, mood: () => riderMood, persona: (p) => { ride.persona = p; }, look: (y, p, z) => { lookYaw = y; lookPitch = p; if (z) camZoom = z; }, garages, dentCar, repairCar, say, onBump, startRepair, peds, passenger, toggleMap, stepN, camera, scene, playerB, car, ride, stats, setTime: (h) => { tod = h; }, start: startDriving, teleport: (x, z, h) => { car.x = x; car.z = z; if (h !== undefined) car.h = h; car.v = 0; }, cam: (m) => { camMode = m; }, vehicles, blocks, createOffer, acceptOffer, get tod() { return tod; }, get paused() { return paused; }, get started() { return started; }, keys, get fps() { return fps; } };
 function setWaypoint(x, z) {
   const spot = snapRoad({ x, z }), b = blockAt(x, z), inBlock = b && Math.abs(x - b.cx) < HB && Math.abs(z - b.cz) < HB;

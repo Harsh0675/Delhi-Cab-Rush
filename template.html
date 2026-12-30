@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Dilli Cab Wala — Delhi Taxi Driving Game</title>
 <style>
   :root { --acc:#ffb81c; --bg:rgba(14,16,24,.74); --tx:#f4efe4; --green:#38e58a; }
@@ -114,6 +114,41 @@
     #dash { right:8px; left:auto; transform:none; bottom:8px; padding:6px 10px; gap:8px; } #speedNum { font-size:26px; } #lcd { font-size:18px; } #speed { min-width:50px; }
     #navArrow { top:8px; padding:4px 8px; } #toast { font-size:13px; top:20%; } #receipt { width:240px; }
   }
+  #touch { display:none; }
+  body.touch { touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; }
+  body.touch #touch { display:block; }
+  #touch .pad { position:absolute; display:flex; gap:10px; z-index:3; }
+  #touch button { pointer-events:auto; touch-action:none; background:rgba(14,16,24,.62); color:#fff; border:2px solid rgba(255,255,255,.35); border-radius:18px; font:800 14px "Segoe UI",sans-serif; min-width:46px; height:42px; }
+  #touch button.on { background:var(--acc); color:#111; }
+  #touch .left { left:max(14px, env(safe-area-inset-left)); bottom:14px; } #touch .left button { width:76px; height:76px; font-size:28px; }
+  #touch .right { right:max(14px, env(safe-area-inset-right)); bottom:14px; align-items:flex-end; }
+  #touch .right .gas { width:80px; height:104px; border-color:var(--green); } #touch .right .brake { width:80px; height:76px; border-color:#ff7a6b; }
+  #touch .extra { right:max(14px, env(safe-area-inset-right)); bottom:128px; gap:6px; }
+  #touch .offer { left:50%; bottom:20px; transform:translateX(-50%); display:none; }
+  #touch .offer button { padding:0 16px; white-space:nowrap; } #touch .offer .yes { background:#178a4c; }
+  body.touch kbd, body.touch #mission .mk, body.touch #keys, body.touch #where, body.touch #dayText { display:none; }
+  body.touch #stats { left:8px; top:8px; padding:5px 10px; gap:10px; } body.touch #stats .big { font-size:20px; } body.touch #stats .cell b { font-size:13px; } body.touch #stats .cell { font-size:9px; }
+  body.touch #timeChip { top:8px; bottom:auto; left:50%; transform:translateX(-50%); padding:4px 12px; gap:8px; } body.touch #timeChip b { font-size:16px; } body.touch #timeChip #sunIcon { font-size:16px; }
+  body.touch #mapWrap { right:8px; top:8px; width:106px; } body.touch #minimap { width:104px; height:104px; }
+  body.touch #mission { top:46px; bottom:auto; left:50%; transform:translateX(-50%); max-width:none; width:min(300px,42vw); padding:5px 10px; } body.touch #mission .mb { font-size:14px; } body.touch #mission .ms { font-size:11px; } body.touch #mission .mh { font-size:9px; }
+  body.touch #navArrow { top:122px; padding:3px 10px; } body.touch #navIcon, body.touch #navIcon svg { font-size:22px; width:22px; height:22px; } body.touch #navDist { font-size:11px; }
+  body.touch #btns { left:8px; top:54px; gap:5px; } body.touch #btns button { font-size:11px; padding:5px 8px; }
+  body.touch #btns:not(.min) { grid-template-columns:auto auto auto; z-index:7; }
+  body.touch #talk { left:8px; top:90px; bottom:auto; max-width:min(250px,34vw); padding:6px 10px; font-size:12px; } body.touch #talkFace { font-size:20px; } body.touch #portrait { width:44px; height:44px; }
+  body.touch #meme { font-size:26px; }
+  body.touch #toast { font-size:13px; padding:6px 14px; width:max-content; max-width:80vw; text-align:center; }
+  body.touch #garage { bottom:70px; }
+  body.touch #receipt { transform-origin:center; max-height:96vh; overflow:auto; }
+  @media (orientation:portrait) {
+    body.touch #mission { top:122px; width:92vw; }
+    body.touch #navIcon { display:block; }
+    body.touch #navArrow { top:214px; }
+    body.touch #talk { top:auto; bottom:190px; max-width:80vw; }
+    body.touch #touch .left button { width:66px; height:66px; }
+    body.touch #touch .right .gas { width:70px; height:96px; } body.touch #touch .right .brake { width:70px; height:66px; }
+    body.touch #touch .offer { bottom:185px; z-index:4; }
+    body.touch #timeChip { left:auto; right:122px; transform:none; top:64px; }
+  }
 </style>
 </head>
 <body>
@@ -142,6 +177,12 @@
   <div id="vignette"></div>
   <div id="glare"></div>
   <div id="meme"></div>
+  <div id="touch">
+    <div class="pad left"><button type="button" data-key="arrowleft">◀</button><button type="button" data-key="arrowright">▶</button></div>
+    <div class="pad right"><button type="button" data-key="s" class="brake">BRAKE</button><button type="button" data-key="w" class="gas">GAS</button></div>
+    <div class="pad extra"><button type="button" data-key="h">📯</button><button type="button" data-key=" ">DRIFT</button><button type="button" data-key="c">🎥</button><button type="button" data-key="m">🗺️</button><button type="button" data-key="r">⟲</button></div>
+    <div class="pad offer" id="offerKeys"><button type="button" data-key="e" class="yes">✔ Accept</button><button type="button" data-key="n">✖ Skip</button></div>
+  </div>
   <div id="toast"></div>
   <div id="bigmap"><div class="mapcard gm"><div class="gsearch"><span>☰</span><b>Search Delhi</b><small id="gclose" title="Close">✕ close (M)</small></div><canvas id="bigCanvas" width="900" height="900"></canvas><div id="gdest" class="gdest">Tap anywhere on the map to go there</div><div class="lg"><i style="background:#1a73e8"></i>You <i style="background:#188038"></i>Pickup <i style="background:#ea4335"></i>Drop <i style="background:#00897b"></i>Landmark <i style="background:#4285f4"></i>Market <i style="background:#34a853"></i>Park <i style="background:#5f6368"></i>Garage</div></div></div>
   <div id="receipt" class="glass"></div>

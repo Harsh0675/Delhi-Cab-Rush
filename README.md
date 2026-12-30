@@ -1,7 +1,7 @@
 # Delhi Cab Rush
 
 Drive an old Maruti 800 taxi around a made-up slice of Delhi, pick up passengers and drop them off.
-It runs in the browser on a computer with a keyboard.
+It runs in the browser on a computer or a phone. Phones get on-screen driving buttons.
 
 **Play:** https://harsh0675.github.io/Delhi-Cab-Rush/
 
